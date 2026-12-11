@@ -1,5 +1,12 @@
 import {z} from "zod";
 import {participantIdSchema} from "./object-id.js";
+
+export const expenseHistoryQuerySchema = z.strictObject({
+    search: z.string().trim().max(200).default(""),
+    payerParticipantId: participantIdSchema.optional(),
+    page: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.int().positive()).default(1),
+});
+
 const exactShareSchema = z.strictObject({
     participantId: participantIdSchema,
     sharePaise: z.int().nonnegative(),

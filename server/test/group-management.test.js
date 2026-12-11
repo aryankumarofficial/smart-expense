@@ -76,7 +76,8 @@ test("owner management preserves archived participants' ledger history", {
     assert.deepEqual(archived, {...renamedMember, archived: true});
     assert.deepEqual(await owner(raviPath, "PATCH", {archived: true}), archived);
     assert.deepEqual(await owner(`${base}/members`), [asha, archived]);
-    assert.deepEqual(await owner(`${base}/expenses`), [expense, activeOnly]);
+    assert.deepEqual(await owner(`${base}/expenses`), {expenses: [activeOnly, expense], page: 1, totalPages: 1});
+    assert.deepEqual((await owner(`${base}/expenses?payerParticipantId=${ravi.id}`)).expenses, [expense]);
     assert.deepEqual(await owner(`${base}/settlements`), [priorRepayment]);
     assert.deepEqual(await owner(`${base}/balances`), balancesBefore);
 
@@ -94,4 +95,46 @@ test("owner management preserves archived participants' ledger history", {
     const settled = await owner(`${base}/balances`);
     assert.deepEqual(settled.members.map(member => member.netPaise), [0, 0]);
     assert.deepEqual(settled.suggestedPayments, []);
+});
+
+test("owner expense history filters and pages through stable newest-first results", {
+    skip: apiUrl ? false : "Set SMARTEXPANSE_TEST_API_URL to a running API backed by a test database",
+}, async () => {
+    const [owner, outsider] = await Promise.all([account(), account()]);
+    const group = await owner("/groups", "POST", {name: "Travel"}, 201);
+    const base = `/groups/${group._id}`;
+    const history = `${base}/expenses`;
+    const asha = await owner(`${base}/members`, "POST", {displayName: "Asha"}, 201);
+    const ravi = await owner(`${base}/members`, "POST", {displayName: "Ravi"}, 201);
+    const matches = [];
+
+    for (let index = 0; index < 14; index++) {
+        const expense = await owner(history, "POST", {
+            description: index === 13 ? "Lunch" : `Taxi [trip] ${index}`,
+            amountPaise: 1000,
+            payerParticipantId: index === 12 ? ravi.id : asha.id,
+            participantIds: [asha.id, ravi.id],
+        }, 201);
+        if (index < 12) matches.unshift(expense);
+    }
+
+    const balances = await owner(`${base}/balances`);
+    assert.equal(balances.totalSpendingPaise, 14000);
+    assert.equal(balances.suggestedPayments.length, 1);
+
+    const query = new URLSearchParams({search: "  TAXI [TRIP] ", payerParticipantId: asha.id.toUpperCase()});
+    const filtered = `${history}?${query}`;
+    await outsider(filtered, "GET", undefined, 404);
+    assert.deepEqual(await owner(filtered), {expenses: matches.slice(0, 10), page: 1, totalPages: 2});
+    assert.deepEqual(await owner(`${filtered}&page=2`), {expenses: matches.slice(10), page: 2, totalPages: 2});
+    assert.deepEqual(await owner(`${filtered}&page=99`), {expenses: matches.slice(10), page: 2, totalPages: 2});
+    assert.deepEqual(await owner(`${history}?search=missing`), {expenses: [], page: 1, totalPages: 1});
+    assert.deepEqual(await owner(`${base}/balances`), balances);
+
+    for (const invalid of [
+        "page=0", "page=1.5", "page=9007199254740992", "page=1&page=2",
+        "payerParticipantId=invalid", "search=a&search=b", `search=${"x".repeat(201)}`,
+    ]) {
+        await owner(`${history}?${invalid}`, "GET", undefined, 400);
+    }
 });

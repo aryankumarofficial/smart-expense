@@ -6,6 +6,7 @@ import {splitEqual} from "./split-equal.js";
 export async function addGroupExpense(groupId, ownerId, input) {
     const expense = buildExpense(new Types.ObjectId(), 0, input);
     if (!expense) return {status: "invalidTotal"};
+    expense.createdAt = new Date();
 
     const ownedGroup = {_id: groupId, ownerId};
     const result = await Group.updateOne(
@@ -43,6 +44,7 @@ export async function updateGroupExpense(groupId, expenseId, ownerId, patch) {
 
     const expense = buildExpense(current._id, (current.revision ?? 0) + 1, merged.data);
     if (!expense) return {status: "invalidTotal"};
+    expense.createdAt = current.createdAt ?? current._id.getTimestamp();
 
     // Archived members may keep their existing role in this expense.
     const previousSplitIds = new Set(splits.map(({participantId}) => participantId));
@@ -77,13 +79,30 @@ export async function removeGroupExpense(groupId, expenseId, ownerId) {
     return result.matchedCount > 0;
 }
 
-export async function listGroupExpenses(groupId, ownerId) {
+const expensePageSize = 10;
+
+export async function listGroupExpenses(groupId, ownerId, {search, payerParticipantId, page}) {
     const group = await Group.findOne({_id: groupId, ownerId})
         .select("expenses")
         .lean()
         .exec();
 
-    return group ? (group.expenses ?? []).map(toPublicExpense) : null;
+    if (!group) return null;
+
+    const term = search.toLowerCase();
+    const matches = (group.expenses ?? []).filter(expense =>
+        (!payerParticipantId || String(expense.payerParticipantId) === payerParticipantId) &&
+        (!term || expense.description.toLowerCase().includes(term)),
+    ).sort((a, b) => {
+        // Expenses saved before createdAt was added still have an ObjectId creation timestamp.
+        const timeDifference = (b.createdAt ?? b._id.getTimestamp()) - (a.createdAt ?? a._id.getTimestamp());
+        return timeDifference || Buffer.compare(b._id.id, a._id.id);
+    });
+
+    const totalPages = Math.max(1, Math.ceil(matches.length / expensePageSize));
+    const currentPage = Math.min(page, totalPages);
+    const start = (currentPage - 1) * expensePageSize;
+    return {expenses: matches.slice(start, start + expensePageSize).map(toPublicExpense), page: currentPage, totalPages};
 }
 
 async function findExpense(scope) {

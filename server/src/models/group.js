@@ -17,6 +17,7 @@ const expenseSchema = new Schema({
     splits: {type: [expenseSplitSchema], required: true},
     splitType: {type: String, enum: ["equal", "exact"]},
     revision: Number,
+    createdAt: Date,
 });
 
 const settlementSchema = new Schema({

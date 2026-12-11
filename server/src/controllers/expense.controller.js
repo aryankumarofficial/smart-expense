@@ -1,4 +1,5 @@
 import {addGroupExpense, listGroupExpenses, removeGroupExpense, updateGroupExpense} from "../services/expense.service.js";
+import {expenseHistoryQuerySchema} from "../validation/expense.js";
 
 const expenseErrors = {
     invalidParticipants: {status: 400, error: "New payer and split selections must be active members of the group"},
@@ -50,9 +51,11 @@ export async function deleteGroupExpense(req, res, next) {
 
 export async function getGroupExpenses(req, res, next) {
     try {
-        const expenses = await listGroupExpenses(req.params.groupId, req.user.id);
-        if (!expenses) return res.status(404).json({error: "Group not found"});
-        return res.status(200).json({data: expenses});
+        const query = expenseHistoryQuerySchema.safeParse(req.query);
+        if (!query.success) return res.status(400).json({error: "Invalid expense history query"});
+        const history = await listGroupExpenses(req.params.groupId, req.user.id, query.data);
+        if (!history) return res.status(404).json({error: "Group not found"});
+        return res.status(200).json({data: history});
     } catch (err) {
         return next(err);
     }

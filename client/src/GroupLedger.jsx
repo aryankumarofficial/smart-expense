@@ -10,15 +10,80 @@ function Transfer({ payment, memberName }) {
   return <span className="transfer"><strong>{memberName(payment.fromParticipantId)}</strong><span aria-label="to" className="transfer-arrow">→</span><strong>{memberName(payment.toParticipantId)}</strong></span>
 }
 
-function Expenses({ expenses, memberName, open }) {
+function Expenses({ base, members, memberName, open, request, refreshing, onUnauthorized }) {
+  const [draft, setDraft] = useState('')
+  const [search, setSearch] = useState('')
+  const [payer, setPayer] = useState('')
+  const [page, setPage] = useState(1)
+  const [retry, setRetry] = useState(0)
+  const [result, setResult] = useState(null)
+  const filters = new URLSearchParams({
+    ...(search && { search }),
+    ...(payer && { payerParticipantId: payer }),
+  }).toString()
+  const path = `${base}/expenses?page=${page}${filters ? `&${filters}` : ''}`
+  const current = result?.path === path && result.request === request && result.retry === retry
+  const history = result?.filters === filters ? result.history : null
+  const readError = current ? result.error : ''
+
+  useEffect(() => {
+    const controller = new AbortController()
+    api(path, { signal: controller.signal })
+      .then(history => {
+        if (controller.signal.aborted) return
+        setResult({ path, filters, request, retry, history })
+        setPage(history.page)
+      })
+      .catch(error => {
+        if (controller.signal.aborted) return
+        if (error.status === 401) onUnauthorized()
+        else setResult({ path, filters, request, retry, error: error.message })
+      })
+    return () => controller.abort()
+  }, [path, filters, request, retry, onUnauthorized])
+
+  function applyFilters(nextSearch, nextPayer) {
+    setSearch(nextSearch.trim())
+    setPayer(nextPayer)
+    setPage(1)
+  }
+
   return (
     <section className="panel ledger-panel" aria-labelledby="expenses-heading">
       <div className="section-heading"><h2 id="expenses-heading">Expense history</h2></div>
-      {!expenses.length ? <p className="panel-empty">No expenses yet. Add an expense to start the ledger.</p> : (
+      <form className="form-stack expense-filters" role="search" aria-label="Expense history" onSubmit={event => {
+        event.preventDefault()
+        applyFilters(draft, payer)
+      }}>
+        <label>
+          Search description
+          <input type="search" maxLength={200} value={draft} onChange={event => setDraft(event.target.value)} />
+        </label>
+        <label>
+          Payer
+          <select value={payer} onChange={event => applyFilters(draft, event.target.value)}>
+            <option value="">All payers</option>
+            {members.map(member => <option key={member.id} value={member.id}>{member.displayName}{member.archived ? ' (Archived)' : ''}</option>)}
+          </select>
+        </label>
+        <div className="expense-filter-actions">
+          <button className="button">Search</button>
+          <button className="text-button" type="button" disabled={!draft && !filters} onClick={() => {
+            setDraft('')
+            applyFilters('', '')
+          }}>Clear filters</button>
+        </div>
+      </form>
+      <ErrorNotice message={readError} onRetry={() => setRetry(value => value + 1)} />
+      {!history && !readError && <p className="panel-empty" role="status">Loading expenses…</p>}
+      {history && !history.expenses.length && <p className="panel-empty" role="status">
+        {filters ? 'No expenses match your filters.' : 'No expenses yet. Add an expense to start the ledger.'}
+      </p>}
+      {history && history.expenses.length > 0 && (
         <table className="expense-table" aria-labelledby="expenses-heading">
           <thead><tr><th scope="col">Expense</th><th scope="col">Paid by</th><th scope="col">Split</th><th scope="col">Amount</th><th scope="col">Actions</th></tr></thead>
           <tbody>
-            {[...expenses].reverse().map(expense => (
+            {history.expenses.map(expense => (
               <tr key={expense.id}>
                 <th scope="row">{expense.description}</th>
                 <td className="paid-cell"><span className="mobile-label">Paid by </span>{memberName(expense.payerParticipantId)}</td>
@@ -32,13 +97,20 @@ function Expenses({ expenses, memberName, open }) {
                 </td>
                 <td className="money expense-amount">{formatMoney(expense.amountPaise)}</td>
                 <td><div className="row-actions">
-                  <button className="text-button" aria-label={`Edit ${expense.description}`} onClick={() => open({ kind: 'edit', expense })}>Edit</button>
-                  <button className="text-button quiet" aria-label={`Delete ${expense.description}`} onClick={() => open({ kind: 'delete', expense })}>Delete</button>
+                  <button className="text-button" disabled={!current || refreshing} aria-label={`Edit ${expense.description}`} onClick={() => open({ kind: 'edit', expense })}>Edit</button>
+                  <button className="text-button quiet" disabled={!current || refreshing} aria-label={`Delete ${expense.description}`} onClick={() => open({ kind: 'delete', expense })}>Delete</button>
                 </div></td>
               </tr>
             ))}
           </tbody>
         </table>
+      )}
+      {history && history.totalPages > 1 && (
+        <nav className="expense-pagination" aria-label="Expense history pages">
+          <button className="button button-small" disabled={!current || history.page === 1} onClick={() => setPage(history.page - 1)}>Previous</button>
+          <span role="status">Page {history.page} of {history.totalPages}</span>
+          <button className="button button-small" disabled={!current || history.page === history.totalPages} onClick={() => setPage(history.page + 1)}>Next</button>
+        </nav>
       )}
     </section>
   )
@@ -95,9 +167,9 @@ export default function GroupLedger({ group, onUnauthorized, onGroupRenamed }) {
   useEffect(() => {
     const controller = new AbortController()
     const read = resource => api(`${base}/${resource}`, { signal: controller.signal })
-    Promise.all(['members', 'expenses', 'balances', 'settlements'].map(read))
-      .then(([members, expenses, balances, settlements]) => {
-        if (!controller.signal.aborted) setLedger({ members, expenses, balances, settlements })
+    Promise.all(['members', 'balances', 'settlements'].map(read))
+      .then(([members, balances, settlements]) => {
+        if (!controller.signal.aborted) setLedger({ members, balances, settlements })
       })
       .catch(error => {
         if (controller.signal.aborted) return
@@ -182,9 +254,9 @@ export default function GroupLedger({ group, onUnauthorized, onGroupRenamed }) {
                     </li>
                   ))}
                 </ul>
-              ) : <p className="panel-empty">{ledger.expenses.length || ledger.settlements.length ? 'All settled up. There are no outstanding payments.' : 'Outstanding payments will appear here after you add an expense.'}</p>}
+              ) : <p className="panel-empty">{ledger.balances.totalSpendingPaise || ledger.settlements.length ? 'All settled up. There are no outstanding payments.' : 'Outstanding payments will appear here after you add an expense.'}</p>}
             </section>
-            <Expenses expenses={ledger.expenses} memberName={memberName} open={open} />
+            <Expenses base={base} members={ledger.members} memberName={memberName} open={open} request={request} refreshing={refreshing} onUnauthorized={onUnauthorized} />
             <section className="panel ledger-panel" aria-labelledby="history-heading">
               <div className="section-heading"><h2 id="history-heading">Repayment history</h2></div>
               {ledger.settlements.length ? (
