@@ -14,6 +14,8 @@ const expenseSchema = new Schema({
     amountPaise: {type: Number, required: true, min: 1, validate: Number.isSafeInteger},
     payerParticipantId: {type: Schema.Types.ObjectId, required: true},
     splits: {type: [expenseSplitSchema], required: true},
+    splitType: {type: String, enum: ["equal", "exact"]},
+    revision: Number,
 });
 
 const groupSchema = new Schema({

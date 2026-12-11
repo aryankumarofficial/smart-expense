@@ -1,15 +1,48 @@
-import {addGroupExpense, listGroupExpenses} from "../services/expense.service.js";
+import {addGroupExpense, listGroupExpenses, removeGroupExpense, updateGroupExpense} from "../services/expense.service.js";
+
+const expenseErrors = {
+    invalidParticipants: {status: 400, error: "The payer and all split participants must belong to the group"},
+    invalidTotal: {status: 400, error: "Exact shares must sum to amountPaise"},
+    invalidExpense: {status: 400, error: "Invalid resulting expense"},
+    conflict: {status: 409, error: "Expense changed during this update"},
+};
+
+function sendExpenseResult(res, result, successStatus, notFoundMessage) {
+    if (result.status === "notFound") {
+        return res.status(404).json({error: notFoundMessage});
+    }
+    if (result.status === "saved") {
+        return res.status(successStatus).json({data: result.expense});
+    }
+    const {status, error} = expenseErrors[result.status];
+    return res.status(status).json({error});
+}
 
 export async function postGroupExpense(req, res, next) {
     try {
         const result = await addGroupExpense(req.params.groupId, req.user.id, res.locals.body);
-        if (result.status === "notFound") {
-            return res.status(404).json({error: "Group not found"});
-        }
-        if (result.status === "invalidParticipants") {
-            return res.status(400).json({error: "The payer and all split participants must belong to the group"});
-        }
-        return res.status(201).json({data: result.expense});
+        return sendExpenseResult(res, result, 201, "Group not found");
+    } catch (err) {
+        return next(err);
+    }
+}
+
+export async function patchGroupExpense(req, res, next) {
+    try {
+        const {groupId, expenseId} = req.params;
+        const result = await updateGroupExpense(groupId, expenseId, req.user.id, res.locals.body);
+        return sendExpenseResult(res, result, 200, "Expense not found");
+    } catch (err) {
+        return next(err);
+    }
+}
+
+export async function deleteGroupExpense(req, res, next) {
+    try {
+        const {groupId, expenseId} = req.params;
+        const removed = await removeGroupExpense(groupId, expenseId, req.user.id);
+        if (!removed) return res.status(404).json({error: "Expense not found"});
+        return res.status(204).end();
     } catch (err) {
         return next(err);
     }
