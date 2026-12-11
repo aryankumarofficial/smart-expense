@@ -10,16 +10,16 @@ export async function postGroup(req, res, next) {
         })
     }
     try {
-        const group = await createGroup({name});
+        const group = await createGroup({name, ownerId: req.user.id});
         return res.status(201).json({data: group});
     } catch (err) {
         return next(err);
     }
 }
 
-export async function getGroups(_req, res, next) {
+export async function getGroups(req, res, next) {
     try {
-        const groups = await listGroups();
+        const groups = await listGroups(req.user.id);
         return res.status(200).json({data: groups});
     } catch (err) {
         return next(err);

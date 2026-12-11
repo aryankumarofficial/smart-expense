@@ -6,7 +6,12 @@ const groupSchema = new Schema({
         required: [true, "Group name is required"],
         trim: true,
         maxlength: [100, "Group name must be 100 characters or fewer"]
-    }
+    },
+    ownerId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        required: true,
+    },
 }, {
     timestamps: true
 })
