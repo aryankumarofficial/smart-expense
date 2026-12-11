@@ -127,3 +127,7 @@ In PowerShell, use `$env:SMARTEXPANSE_TEST_API_URL = 'http://127.0.0.1:4000'` be
 ## Author
 
 Built and maintained by [Aryan Kumar on GitHub](https://github.com/aryankumarofficial).
+
+## License
+
+SmartExpanse is licensed under the [ISC License](LICENSE).
