@@ -82,7 +82,7 @@ Both screenshots use synthetic data from the walkthrough.
 | --- | --- | --- |
 | Group management | Create groups, list groups, and open a group ledger. | Rename, archive, and delete actions are absent. |
 | Member management | Add named participants and view the member list and net balances. | Member editing, removal, and organization controls are absent. Participants do not receive group access. |
-| Group and individual expense summaries | Per-group expense and repayment history, outstanding payments, per-expense share details, and individual net balances. | There is no aggregate group spending total or individual summary of total paid and total share. |
+| Group and individual expense summaries | Group spending across saved expenses, Paid, Share, and Net per member, and expense and repayment history. | — |
 
 ## Checks
 

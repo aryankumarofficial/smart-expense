@@ -45,21 +45,27 @@ function Expenses({ expenses, memberName, open }) {
 }
 
 function Members({ members, balances, onAdd }) {
-  const nets = new Map(balances.map(member => [member.participantId, member.netPaise]))
+  const balancesByMember = new Map(balances.map(balance => [balance.participantId, balance]))
   return (
     <section className="panel ledger-panel members-panel" aria-labelledby="members-heading">
       <div className="section-heading">
-        <div><h2 id="members-heading">Members</h2>{members.length > 0 && <p>Net balances</p>}</div>
+        <h2 id="members-heading">Members</h2>
         <button className="button button-small" onClick={onAdd}>Add member</button>
       </div>
       {!members.length ? <p className="panel-empty">Add members before creating an expense.</p> : (
         <ul className="member-list">
           {members.map(member => {
-            const net = nets.get(member.id)
+            const balance = balancesByMember.get(member.id)
             return (
               <li key={member.id}>
                 <span className="member-name"><span className="member-initial" aria-hidden="true">{Array.from(member.displayName)[0]?.toUpperCase()}</span>{member.displayName}</span>
-                {net !== undefined && <strong className={`money${BigInt(net) > 0n ? ' credit' : ''}`}>{formatMoney(net, true)}</strong>}
+                {balance && (
+                  <dl className="member-balances">
+                    <div><dt>Paid</dt><dd className="money">{formatMoney(balance.paidPaise)}</dd></div>
+                    <div><dt>Share</dt><dd className="money">{formatMoney(balance.sharePaise)}</dd></div>
+                    <div><dt>Net</dt><dd className={`money${BigInt(balance.netPaise) > 0n ? ' credit' : ''}`}>{formatMoney(balance.netPaise, true)}</dd></div>
+                  </dl>
+                )}
               </li>
             )
           })}
@@ -136,7 +142,10 @@ export default function GroupLedger({ group, onUnauthorized }) {
     <main className="page">
       <a className="back-link" href="#/groups">← Your groups</a>
       <div className="page-heading ledger-heading">
-        <h1>{group.name}</h1>
+        <div>
+          <h1>{group.name}</h1>
+          {ledger && <p>Group spending <strong className="money">{formatMoney(ledger.balances.totalSpendingPaise)}</strong></p>}
+        </div>
         <button className="button primary" disabled={!ledger?.members.length || refreshing} onClick={() => open({ kind: 'add' })}>+ Add expense</button>
       </div>
       <ErrorNotice message={readError} onRetry={refresh} />

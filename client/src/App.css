@@ -110,7 +110,6 @@ h1 {
 .ledger-panel { min-width: 0; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 19px; }
 .section-heading h2 { font-size: 1.12rem; font-weight: 710; letter-spacing: -.025em; }
-.section-heading p { margin-top: 1px; color: var(--muted); font-size: .79rem; }
 .panel-empty { border-top: 1px solid var(--line); padding: 16px 19px; color: var(--muted); font-size: .91rem; }
 .money { font-variant-numeric: tabular-nums; font-weight: 690; }
 .credit { color: var(--accent); }
@@ -123,8 +122,11 @@ h1 {
 .transfer { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; font-size: .91rem; }
 .transfer strong { font-weight: 610; min-width: 0; }
 .transfer-arrow { color: var(--muted); }
-.member-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .91rem; }
-.member-list .money { text-align: right; }
+.member-list li { display: grid; gap: 8px; font-size: .91rem; }
+.member-balances { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; }
+.member-balances > div { flex: 1 0 auto; max-width: 100%; }
+.member-balances dt { color: var(--muted); font-size: .79rem; }
+.member-balances dd { margin: 0; overflow-wrap: anywhere; }
 .member-name { display: inline-flex; align-items: center; gap: 9px; min-width: 0; overflow-wrap: anywhere; }
 .member-initial { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--accent); background: var(--tint); font-size: .8rem; font-weight: 700; }
 

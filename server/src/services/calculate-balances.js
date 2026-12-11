@@ -12,8 +12,11 @@ export function calculateBalances({members = [], expenses = [], settlements = []
         }];
     }));
 
+    let totalSpendingPaise = 0n;
     for (const expense of expenses) {
-        byParticipant.get(String(expense.payerParticipantId)).paidPaise += BigInt(expense.amountPaise);
+        const amount = BigInt(expense.amountPaise);
+        totalSpendingPaise += amount;
+        byParticipant.get(String(expense.payerParticipantId)).paidPaise += amount;
         for (const {participantId, sharePaise} of expense.splits) {
             byParticipant.get(String(participantId)).sharePaise += BigInt(sharePaise);
         }
@@ -30,6 +33,7 @@ export function calculateBalances({members = [], expenses = [], settlements = []
     });
 
     return {
+        totalSpendingPaise: toJsonPaise(totalSpendingPaise),
         members: balances.map(balance => ({
             ...balance,
             paidPaise: toJsonPaise(balance.paidPaise),
