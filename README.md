@@ -1,23 +1,23 @@
 # SmartExpanse
 
-SmartExpanse is a local MERN app for tracking group expenses and repayments. Each account manages its own groups. Group members are ledger participants.
+SmartExpanse is a MERN app for tracking shared expenses, member balances, and repayments. Each signed-in owner manages their own groups and ledger participants.
 
 ## Prerequisites
 
-- Node.js 24 and pnpm 11.24.0. The commands below use Corepack to run that pnpm version.
-- Docker Engine or Docker Desktop with Docker Compose v2 or later.
+- Node.js 24 and pnpm 11.24.0. The examples use Corepack. If pnpm 11.24.0 is already installed, replace `corepack pnpm@11.24.0` with `pnpm`.
+- MongoDB. Use Docker Compose v2 or later to start the bundled MongoDB service, or use an existing MongoDB instance.
 - A browser and local ports `27018` (MongoDB), `4000` (API), and `5173` (Vite).
 
 ## Run locally
 
-From the repository root, start MongoDB:
+To use Docker, start MongoDB from the repository root.
 
 ```sh
 docker compose up -d mongo
 docker compose exec -T mongo mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'
 ```
 
-The ping returns `1` once MongoDB is ready. Compose maps host port `27018` to container port `27017`. The URI in [`server/.env.example`](server/.env.example) uses the host port. MongoDB is the only Compose service needed for this run.
+The ping returns `1` once MongoDB is ready. Compose maps host port `27018` to container port `27017`.
 
 Create the local environment file. Run the copy command once in a fresh checkout.
 
@@ -27,15 +27,15 @@ cp server/.env.example server/.env
 
 In PowerShell, use `Copy-Item server/.env.example server/.env` instead.
 
+If you use an existing MongoDB instance, set `MONGODB_URI` in `server/.env` to its connection URI. The example file points to the Docker setup. [Environment example](server/.env.example)
+
 Generate a session secret and write it directly to the ignored `server/.env` file. The command works in PowerShell and POSIX shells.
 
 ```sh
 node -e "const fs = require('node:fs'); const path = 'server/.env'; const env = fs.readFileSync(path, 'utf8'); const secret = require('node:crypto').randomBytes(32).toString('hex'); fs.writeFileSync(path, env.replace(/^SESSION_SECRET=.*$/m, 'SESSION_SECRET=' + secret))"
 ```
 
-If pnpm 11.24.0 is already on your PATH, you can use `pnpm` in place of `corepack pnpm@11.24.0`.
-
-In the first terminal, from the repository root:
+In the first terminal, start the API from the repository root.
 
 ```sh
 cd server
@@ -45,7 +45,7 @@ corepack pnpm@11.24.0 dev
 
 Open [the API health endpoint](http://127.0.0.1:4000/health). A ready API returns `{"status":"OK"}`.
 
-In a second terminal, from the repository root:
+In a second terminal, start the client from the repository root.
 
 ```sh
 cd client
@@ -53,7 +53,7 @@ corepack pnpm@11.24.0 install --frozen-lockfile
 SMARTEXPANSE_API_TARGET=http://127.0.0.1:4000 corepack pnpm@11.24.0 dev --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-On PowerShell, set the proxy target and start Vite with these commands after installing dependencies:
+On PowerShell, set the proxy target and start Vite with these commands after installing dependencies.
 
 ```powershell
 $env:SMARTEXPANSE_API_TARGET = 'http://127.0.0.1:4000'
@@ -64,11 +64,13 @@ Open [SmartExpanse locally](http://127.0.0.1:5173). Vite forwards `/api` request
 
 ## Walkthrough
 
-1. Register with a synthetic test account, then sign in.
-2. Select **Create group** and name it **Weekend in Goa**. Add **Asha**, **Bharat**, and **Charu** using **Add member**.
-3. Select **Add expense** and enter **Beachside dinner** for **₹900**, paid by **Asha**. Choose **Equally** and include all three members. The ledger shows **+₹600**, **−₹300**, and **−₹300**, respectively.
-4. Under **Who owes whom**, choose **Record** on the Bharat-to-Asha row. Change the amount to **₹100**, then save. **Repayment history** shows the recorded ₹100. The remaining suggested payments are **Bharat → Asha ₹200** and **Charu → Asha ₹300**.
-5. To reproduce the screenshots, edit the dinner expense to **₹600**. The recorded repayment stays in history. The net balances become **+₹300**, **−₹100**, and **−₹200**.
+1. Register with a synthetic test account, then sign in. Select **Create group**, enter **Goa trip**, and use **Rename group** on the ledger to change it to **Weekend in Goa**.
+2. Use **Add member** to add **Asha**, **Bharat**, and **Charu**. Under **Members**, choose **Rename** on Bharat’s row and save **Bharat Rao**.
+3. Add **Beachside dinner** for **₹900**, paid by **Asha**. Choose **Equally** and include all three members. **Group spending** shows **₹900**, and Asha’s row shows **₹900 Paid**, **₹300 Share**, and **+₹600 Net**.
+4. Under **Who owes whom**, choose **Record** on the Bharat Rao to Asha row. Change the amount to **₹100** and save. It appears in **Repayment history**.
+5. Choose **Archive** on Charu’s row and confirm. Charu remains in the original dinner split and in **Members** with an **Archived** label. Edit the dinner amount to **₹600** and keep all three members in its split. The recorded repayment stays in history.
+6. Add **Airport taxi** for **₹240**, paid by **Bharat Rao**. Choose **Exact amounts** and enter **₹140** for Asha and **₹100** for Bharat Rao. The new expense form offers only the two active members.
+7. Expand the dinner split to match the screenshots. **Group spending** is **₹840**. The **Members** panel shows each participant’s **Paid**, **Share**, and **Net** amounts. Asha’s net is **+₹160**, Bharat Rao’s is **+₹40**, and Charu’s is **−₹200**. Charu remains available in repayment forms, so either outstanding payment can be recorded from **Who owes whom**.
 
 ## Screenshots
 
@@ -76,16 +78,20 @@ Open [SmartExpanse locally](http://127.0.0.1:5173). Vite forwards `/api` request
 
 Both screenshots use synthetic data from the walkthrough.
 
-## Assessment coverage
+## Implemented bonuses
 
-| Requirement | What the current UI exposes | Gaps |
-| --- | --- | --- |
-| Group management | Create, list, open, and rename groups. | Group archive and deletion are unavailable. |
-| Member management | Add, rename, and archive participants. Archived participants stay in ledger history and can still take part in repayments. | Participants do not receive group access. |
-| Group and individual expense summaries | Group spending across saved expenses, Paid, Share, and Net per member, and expense and repayment history. | — |
+- Exact-amount splits alongside equal splits. The shares in an exact split must add up to the expense amount.
+- Editing and deleting saved expenses from the ledger. Recorded repayments remain in the repayment history.
+- Suggested repayments based on current net balances. **Record** pre-fills the sender, recipient, and suggested amount.
 
 ## Checks
 
 From `server`, run `corepack pnpm@11.24.0 exec node --test`. From `client`, run `corepack pnpm@11.24.0 lint`, `corepack pnpm@11.24.0 build`, and `corepack pnpm@11.24.0 exec node --test`.
 
-For the group management integration test, set `SMARTEXPANSE_TEST_API_URL` to the origin of a running API backed by a disposable test database, then run the server tests. The test creates synthetic accounts and ledger records.
+The group management integration test runs when `SMARTEXPANSE_TEST_API_URL` is set to the origin of a running API backed by a disposable test database. It creates synthetic accounts and ledger records. Run this from `server` once the test API is ready.
+
+```sh
+SMARTEXPANSE_TEST_API_URL=http://127.0.0.1:4000 corepack pnpm@11.24.0 exec node --test
+```
+
+In PowerShell, use `$env:SMARTEXPANSE_TEST_API_URL = 'http://127.0.0.1:4000'` before running the server test command.
