@@ -126,3 +126,7 @@ SMARTEXPANSE_TEST_API_URL=http://127.0.0.1:4000 corepack pnpm@11.24.0 exec node 
 ```
 
 In PowerShell, use `$env:SMARTEXPANSE_TEST_API_URL = 'http://127.0.0.1:4000'` before running the server test command.
+
+## Author
+
+Built by [Aryan Kumar](https://github.com/aryankumarofficial).

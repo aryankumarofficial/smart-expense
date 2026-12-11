@@ -3,6 +3,16 @@
   border-bottom: 1px solid var(--line);
 }
 
+.site-footer {
+  padding: 14px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .85rem;
+  text-align: center;
+}
+
+.site-footer a { color: var(--accent); }
+
 .header-inner, .page, .auth-page {
   width: min(100% - 56px, 1120px);
   margin-inline: auto;

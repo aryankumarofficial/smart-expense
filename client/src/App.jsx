@@ -280,5 +280,8 @@ export default function App() {
     {auth.state === 'error' && <main className="page"><ErrorNotice message={auth.message} onRetry={retrySession} /></main>}
     {auth.state === 'signed-out' && <AuthView onAuthenticated={onAuthenticated} />}
     {auth.state === 'signed-in' && <SignedInGroups key={auth.user.id} route={route} onUnauthorized={onUnauthorized} />}
+    <footer className="site-footer">
+      <p>Built by <a href="https://github.com/aryankumarofficial">Aryan Kumar</a></p>
+    </footer>
   </>
 }
