@@ -80,10 +80,12 @@ Both screenshots use synthetic data from the walkthrough.
 
 | Requirement | What the current UI exposes | Gaps |
 | --- | --- | --- |
-| Group management | Create groups, list groups, and open a group ledger. | Rename, archive, and delete actions are absent. |
-| Member management | Add named participants and view the member list and net balances. | Member editing, removal, and organization controls are absent. Participants do not receive group access. |
+| Group management | Create, list, open, and rename groups. | Group archive and deletion are unavailable. |
+| Member management | Add, rename, and archive participants. Archived participants stay in ledger history and can still take part in repayments. | Participants do not receive group access. |
 | Group and individual expense summaries | Group spending across saved expenses, Paid, Share, and Net per member, and expense and repayment history. | — |
 
 ## Checks
 
 From `server`, run `corepack pnpm@11.24.0 exec node --test`. From `client`, run `corepack pnpm@11.24.0 lint`, `corepack pnpm@11.24.0 build`, and `corepack pnpm@11.24.0 exec node --test`.
+
+For the group management integration test, set `SMARTEXPANSE_TEST_API_URL` to the origin of a running API backed by a disposable test database, then run the server tests. The test creates synthetic accounts and ledger records.

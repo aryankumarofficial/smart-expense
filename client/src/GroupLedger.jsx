@@ -44,13 +44,13 @@ function Expenses({ expenses, memberName, open }) {
   )
 }
 
-function Members({ members, balances, onAdd }) {
+function Members({ members, balances, open, refreshing }) {
   const balancesByMember = new Map(balances.map(balance => [balance.participantId, balance]))
   return (
     <section className="panel ledger-panel members-panel" aria-labelledby="members-heading">
       <div className="section-heading">
         <h2 id="members-heading">Members</h2>
-        <button className="button button-small" onClick={onAdd}>Add member</button>
+        <button className="button button-small" onClick={() => open({ kind: 'member' })}>Add member</button>
       </div>
       {!members.length ? <p className="panel-empty">Add members before creating an expense.</p> : (
         <ul className="member-list">
@@ -58,7 +58,10 @@ function Members({ members, balances, onAdd }) {
             const balance = balancesByMember.get(member.id)
             return (
               <li key={member.id}>
-                <span className="member-name"><span className="member-initial" aria-hidden="true">{Array.from(member.displayName)[0]?.toUpperCase()}</span>{member.displayName}</span>
+                <div className="member-heading">
+                  <span className="member-name"><span className="member-initial" aria-hidden="true">{Array.from(member.displayName)[0]?.toUpperCase()}</span>{member.displayName}</span>
+                  {member.archived && <span className="member-status">Archived</span>}
+                </div>
                 {balance && (
                   <dl className="member-balances">
                     <div><dt>Paid</dt><dd className="money">{formatMoney(balance.paidPaise)}</dd></div>
@@ -66,6 +69,10 @@ function Members({ members, balances, onAdd }) {
                     <div><dt>Net</dt><dd className={`money${BigInt(balance.netPaise) > 0n ? ' credit' : ''}`}>{formatMoney(balance.netPaise, true)}</dd></div>
                   </dl>
                 )}
+                <div className="row-actions member-actions">
+                  <button className="text-button" aria-label={`Rename ${member.displayName}`} disabled={refreshing} onClick={() => open({ kind: 'renameMember', member })}>Rename</button>
+                  {!member.archived && <button className="text-button quiet" aria-label={`Archive ${member.displayName}`} disabled={refreshing} onClick={() => open({ kind: 'archiveMember', member })}>Archive</button>}
+                </div>
               </li>
             )
           })}
@@ -75,7 +82,7 @@ function Members({ members, balances, onAdd }) {
   )
 }
 
-export default function GroupLedger({ group, onUnauthorized }) {
+export default function GroupLedger({ group, onUnauthorized, onGroupRenamed }) {
   const [ledger, setLedger] = useState(null)
   const [readError, setReadError] = useState('')
   const [request, setRequest] = useState(0)
@@ -119,14 +126,18 @@ export default function GroupLedger({ group, onUnauthorized }) {
     setError('')
     try {
       const body = buildBody()
-      const { kind, expense } = dialog
+      const { kind, expense, member } = dialog
+      if (kind === 'renameGroup') onGroupRenamed(await api(base, { method: 'PATCH', body }))
+      if (kind === 'renameMember' || kind === 'archiveMember') {
+        await api(`${base}/members/${member.id}`, { method: 'PATCH', body })
+      }
       if (kind === 'member') await api(`${base}/members`, { method: 'POST', body })
       if (kind === 'repay') await api(`${base}/settlements`, { method: 'POST', body })
       if (kind === 'add') await api(`${base}/expenses`, { method: 'POST', body })
       if (kind === 'edit') await api(`${base}/expenses/${expense.id}`, { method: 'PATCH', body })
       if (kind === 'delete') await api(`${base}/expenses/${expense.id}`, { method: 'DELETE' })
       setDialog(null)
-      refresh()
+      if (kind !== 'renameGroup') refresh()
     } catch (error) {
       if (error.status === 401) onUnauthorized()
       else setError(error.message)
@@ -146,7 +157,10 @@ export default function GroupLedger({ group, onUnauthorized }) {
           <h1>{group.name}</h1>
           {ledger && <p>Group spending <strong className="money">{formatMoney(ledger.balances.totalSpendingPaise)}</strong></p>}
         </div>
-        <button className="button primary" disabled={!ledger?.members.length || refreshing} onClick={() => open({ kind: 'add' })}>+ Add expense</button>
+        <div className="ledger-heading-actions">
+          <button className="button" onClick={() => open({ kind: 'renameGroup', group })}>Rename group</button>
+          <button className="button primary" disabled={!ledger?.members.some(member => !member.archived) || refreshing} onClick={() => open({ kind: 'add' })}>+ Add expense</button>
+        </div>
       </div>
       <ErrorNotice message={readError} onRetry={refresh} />
       {(!ledger && !readError) && <p className="loading" role="status">Loading the ledger…</p>}
@@ -185,10 +199,10 @@ export default function GroupLedger({ group, onUnauthorized }) {
               ) : <p className="panel-empty">No repayments recorded yet.</p>}
             </section>
           </div>
-          <Members members={ledger.members} balances={ledger.balances.members} onAdd={() => open({ kind: 'member' })} />
+          <Members members={ledger.members} balances={ledger.balances.members} open={open} refreshing={refreshing} />
         </div>
       )}
-      {dialog && <LedgerDialog dialog={dialog} members={ledger.members} onDismiss={() => setDialog(null)} onSubmit={save} error={error} busy={busy} />}
+      {dialog && <LedgerDialog dialog={dialog} members={ledger?.members ?? []} onDismiss={() => setDialog(null)} onSubmit={save} error={error} busy={busy} />}
     </main>
   )
 }

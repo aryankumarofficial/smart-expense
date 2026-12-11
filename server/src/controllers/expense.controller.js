@@ -1,7 +1,7 @@
 import {addGroupExpense, listGroupExpenses, removeGroupExpense, updateGroupExpense} from "../services/expense.service.js";
 
 const expenseErrors = {
-    invalidParticipants: {status: 400, error: "The payer and all split participants must belong to the group"},
+    invalidParticipants: {status: 400, error: "New payer and split selections must be active members of the group"},
     invalidTotal: {status: 400, error: "Exact shares must sum to amountPaise"},
     invalidExpense: {status: 400, error: "Invalid resulting expense"},
     conflict: {status: 409, error: "Expense changed during this update"},

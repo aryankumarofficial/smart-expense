@@ -72,6 +72,7 @@ h1 {
 .page-heading p { margin-top: 10px; color: var(--muted); }
 .ledger-heading { margin-top: 12px; }
 .page-heading > .button { flex-shrink: 0; }
+.ledger-heading-actions { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; max-width: 100%; }
 .groups-page .group-list, .groups-page .empty-state { max-width: 760px; }
 .group-list li + li { border-top: 1px solid var(--line); }
 .group-link { display: flex; justify-content: space-between; gap: 18px; align-items: center; padding: 19px 22px; text-decoration: none; }
@@ -128,6 +129,8 @@ h1 {
 .member-balances dt { color: var(--muted); font-size: .79rem; }
 .member-balances dd { margin: 0; overflow-wrap: anywhere; }
 .member-name { display: inline-flex; align-items: center; gap: 9px; min-width: 0; overflow-wrap: anywhere; }
+.member-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.member-status { color: var(--muted); font-size: .8rem; }
 .member-initial { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--accent); background: var(--tint); font-size: .8rem; font-weight: 700; }
 
 .expense-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .87rem; }
@@ -142,6 +145,7 @@ h1 {
 .share-list li { display: flex; justify-content: space-between; gap: 6px; }
 .share-list span { font-variant-numeric: tabular-nums; }
 .row-actions { display: flex; justify-content: end; gap: 10px; }
+.member-actions { justify-content: start; }
 .expense-table th:last-child { text-align: right; }
 .mobile-label { display: none; }
 

@@ -9,7 +9,7 @@ export async function addGroupExpense(groupId, ownerId, input) {
 
     const ownedGroup = {_id: groupId, ownerId};
     const result = await Group.updateOne(
-        {...ownedGroup, "members._id": {$all: requiredMemberIds(expense)}},
+        {...ownedGroup, ...activeMembers(requiredMemberIds(expense))},
         {$push: {expenses: expense}},
         {runValidators: true},
     ).exec();
@@ -44,6 +44,12 @@ export async function updateGroupExpense(groupId, expenseId, ownerId, patch) {
     const expense = buildExpense(current._id, (current.revision ?? 0) + 1, merged.data);
     if (!expense) return {status: "invalidTotal"};
 
+    // Archived members may keep their existing role in this expense.
+    const previousSplitIds = new Set(splits.map(({participantId}) => participantId));
+    const newMemberRoles = expense.splits.map(({participantId}) => participantId)
+        .filter(participantId => !previousSplitIds.has(participantId));
+    if (expense.payerParticipantId !== payerParticipantId) newMemberRoles.push(expense.payerParticipantId);
+
     // Match the revision read above so a partial edit cannot overwrite a concurrent edit.
     const result = await Group.updateOne(
         {
@@ -51,6 +57,7 @@ export async function updateGroupExpense(groupId, expenseId, ownerId, patch) {
             ownerId,
             expenses: {$elemMatch: {_id: expenseId, revision: current.revision ?? {$exists: false}}},
             "members._id": {$all: requiredMemberIds(expense)},
+            ...activeMembers(newMemberRoles),
         },
         {$set: {"expenses.$[expense]": expense}},
         {arrayFilters: [{"expense._id": expenseId}], runValidators: true},
@@ -102,6 +109,13 @@ function buildExpense(_id, revision, {description, amountPaise, payerParticipant
 
 function requiredMemberIds({payerParticipantId, splits}) {
     return [...new Set([payerParticipantId, ...splits.map(({participantId}) => participantId)])];
+}
+
+function activeMembers(ids) {
+    if (!ids.length) return {};
+    return {$and: [...new Set(ids)].map(_id => ({
+        members: {$elemMatch: {_id, archived: {$ne: true}}},
+    }))};
 }
 
 function toPublicExpense({_id, description, amountPaise, payerParticipantId, splits, splitType}) {

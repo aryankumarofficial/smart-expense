@@ -195,7 +195,11 @@ export default function App() {
   } else if (groups.state === 'error') {
     view = <main className="page"><ErrorNotice message={groups.message} onRetry={loadGroups} /></main>
   } else if (selected) {
-    view = <GroupLedger key={selected._id} group={selected} onUnauthorized={onUnauthorized} />
+    view = <GroupLedger key={selected._id} group={selected} onUnauthorized={onUnauthorized} onGroupRenamed={updated => {
+      setGroups(current => current.state === 'ready'
+        ? { ...current, data: current.data.map(group => group._id === updated._id ? updated : group) }
+        : current)
+    }} />
   } else if (groupId) {
     view = <main className="page"><h1>Group unavailable</h1><p>This group could not be found.</p><a className="back-link" href="#/groups">← Your groups</a></main>
   } else {

@@ -16,6 +16,14 @@ export async function listGroups(ownerId) {
         .exec()
 }
 
+export function renameGroup(groupId, ownerId, name) {
+    return Group.findOneAndUpdate(
+        {_id: groupId, ownerId},
+        {$set: {name}},
+        {returnDocument: "after", runValidators: true},
+    ).select("-members -expenses -settlements").lean().exec();
+}
+
 export async function addGroupMember(groupId, ownerId, displayName) {
     const member = {_id: new Types.ObjectId(), displayName};
     const result = await Group.updateOne(
@@ -36,6 +44,16 @@ export async function listGroupMembers(groupId, ownerId) {
     return group ? (group.members ?? []).map(toPublicMember) : null;
 }
 
-function toPublicMember({_id, displayName}) {
-    return {id: _id.toString(), displayName};
+export async function updateGroupMember(groupId, ownerId, participantId, patch) {
+    const field = patch.archived ? "archived" : "displayName";
+    const group = await Group.findOneAndUpdate(
+        {_id: groupId, ownerId, "members._id": participantId},
+        {$set: {[`members.$.${field}`]: patch[field]}},
+        {returnDocument: "after", runValidators: true},
+    ).select("members").lean().exec();
+    return group ? toPublicMember(group.members.find(member => String(member._id) === participantId)) : null;
+}
+
+function toPublicMember({_id, displayName, archived = false}) {
+    return {id: _id.toString(), displayName, archived};
 }

@@ -8,21 +8,27 @@ function positiveAmount(value) {
   return amountPaise
 }
 
+function participantLabel(member) {
+  return member.archived ? `${member.displayName} (archived)` : member.displayName
+}
+
 function ParticipantSelect({ name, label, value, members }) {
   return (
     <label>{label}
       <select name={name} defaultValue={value || ''} required>
         <option value="" disabled>Select a member</option>
-        {members.map(member => <option key={member.id} value={member.id}>{member.displayName}</option>)}
+        {members.map(member => <option key={member.id} value={member.id}>{participantLabel(member)}</option>)}
       </select>
     </label>
   )
 }
 
 function ExpenseForm({ expense, members, onSubmit, actions, error }) {
+  const payerChoices = members.filter(member => !member.archived || member.id === expense?.payerParticipantId)
+  const splitChoices = members.filter(member => !member.archived || expense?.splits.some(share => share.participantId === member.id))
   const [split, setSplit] = useState(expense?.splitType || 'equal')
   const [selected, setSelected] = useState(
-    () => new Set(expense ? expense.splits.map(share => share.participantId) : members.map(member => member.id)),
+    () => new Set(expense ? expense.splits.map(share => share.participantId) : splitChoices.map(member => member.id)),
   )
   const [shares, setShares] = useState(() => Object.fromEntries(
     (expense?.splits ?? []).map(({ participantId, sharePaise }) => [participantId, rupeeInput(sharePaise)]),
@@ -72,7 +78,7 @@ function ExpenseForm({ expense, members, onSubmit, actions, error }) {
       <label>Description<input name="description" required defaultValue={expense?.description} placeholder="e.g. Dinner" /></label>
       <div className="field-pair">
         <label>Amount (₹)<input name="amount" inputMode="decimal" required defaultValue={expense && rupeeInput(expense.amountPaise)} placeholder="0.00" /></label>
-        <ParticipantSelect name="payer" label="Paid by" value={expense?.payerParticipantId || members[0]?.id} members={members} />
+        <ParticipantSelect name="payer" label="Paid by" value={expense?.payerParticipantId || payerChoices[0]?.id} members={payerChoices} />
       </div>
       <fieldset>
         <legend>Split method</legend>
@@ -84,9 +90,9 @@ function ExpenseForm({ expense, members, onSubmit, actions, error }) {
       <fieldset>
         <legend>Split among</legend>
         <div className="split-members">
-          {members.map(member => (
+          {splitChoices.map(member => (
             <div className="split-member" key={member.id}>
-              <label><input type="checkbox" checked={selected.has(member.id)} onChange={() => toggle(member.id)} /> {member.displayName}</label>
+              <label><input type="checkbox" checked={selected.has(member.id)} onChange={() => toggle(member.id)} /> {participantLabel(member)}</label>
               {split === 'exact' && <input
                 aria-label={`Share for ${member.displayName} (₹)`}
                 inputMode="decimal"
@@ -106,16 +112,19 @@ function ExpenseForm({ expense, members, onSubmit, actions, error }) {
 }
 
 export default function LedgerDialog({ dialog, members, onDismiss, onSubmit, busy, error }) {
-  const { kind, expense, payment } = dialog
+  const { kind, group, member, expense, payment } = dialog
   const titles = {
     member: 'Add member',
+    renameGroup: 'Rename group',
+    renameMember: 'Rename member',
+    archiveMember: 'Archive member',
     add: 'Add expense',
     edit: 'Edit expense',
     delete: 'Delete expense',
     repay: 'Record repayment',
   }
   const title = titles[kind]
-  const actionLabel = kind === 'edit' ? 'Save changes' : title
+  const actionLabel = ['edit', 'renameGroup', 'renameMember'].includes(kind) ? 'Save changes' : title
   const actions = <FormActions onDismiss={onDismiss} busy={busy} label={actionLabel} />
   let form
 
@@ -127,11 +136,16 @@ export default function LedgerDialog({ dialog, members, onDismiss, onSubmit, bus
         event.preventDefault()
         const fields = new FormData(event.currentTarget)
         onSubmit(() => {
-          if (kind === 'member') {
-            const displayName = fields.get('name').trim()
-            if (!displayName) throw new Error('Enter a member name.')
-            return { displayName }
+          if (kind === 'member' || kind === 'renameMember' || kind === 'renameGroup') {
+            const name = fields.get('name').trim()
+            if (kind === 'renameGroup') {
+              if (!name) throw new Error('Enter a group name.')
+              return { name }
+            }
+            if (!name) throw new Error('Enter a member name.')
+            return { displayName: name }
           }
+          if (kind === 'archiveMember') return { archived: true }
           if (kind === 'repay') {
             const fromParticipantId = fields.get('from')
             const toParticipantId = fields.get('to')
@@ -140,7 +154,9 @@ export default function LedgerDialog({ dialog, members, onDismiss, onSubmit, bus
           }
         })
       }}>
-        {kind === 'member' && <label>Display name<input name="name" maxLength={100} required placeholder="e.g. Asha" /></label>}
+        {kind === 'renameGroup' && <label>Group name<input name="name" maxLength={100} required defaultValue={group.name} /></label>}
+        {(kind === 'member' || kind === 'renameMember') && <label>Display name<input name="name" maxLength={100} required defaultValue={member?.displayName} placeholder="e.g. Asha" /></label>}
+        {kind === 'archiveMember' && <p>Archive <strong>{member.displayName}</strong>? Their expense history and balance will stay visible, and you can still record repayments.</p>}
         {kind === 'delete' && <p>Delete <strong>{expense.description}</strong> from the ledger? Recorded repayments will stay in the history.</p>}
         {kind === 'repay' && (
           <>
