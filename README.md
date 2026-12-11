@@ -1,5 +1,7 @@
 # SmartExpanse
 
+[![CI](https://github.com/aryankumarofficial/smart-expense/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aryankumarofficial/smart-expense/actions/workflows/ci.yml)
+
 SmartExpanse is a MERN app for tracking shared expenses, member balances, and repayments. Each signed-in owner manages their own groups and ledger participants.
 
 ## Run the full stack with Docker Compose
