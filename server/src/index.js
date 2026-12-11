@@ -12,6 +12,7 @@ import {User} from "./models/user.js";
 import session from "express-session"
 import MongoStore from "connect-mongo"
 import {requireAuth} from "./midlleware/require-auth.js";
+import {sessionCookieName, sessionCookieOptions} from "./session-cookie.js";
 
 
 const app = express();
@@ -43,16 +44,13 @@ async function main() {
     const host = process.env.HOST ?? "127.0.0.1";
 
     app.use(session({
-        name: 'smartexpanse.sid',
+        name: sessionCookieName,
         secret,
         store: MongoStore.create({mongoUrl: process.env.MONGODB_URI}),
         resave: false,
         saveUninitialized: false,
         cookie: {
-            httpOnly: true,
-            sameSite: 'lax',
-            secure: process.env.NODE_ENV === 'production' &&
-                process.env.ALLOW_INSECURE_LOCAL_COOKIE !== 'true',
+            ...sessionCookieOptions,
             maxAge: 8 * 60 * 60 * 1000,
         },
 

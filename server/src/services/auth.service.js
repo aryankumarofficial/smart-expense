@@ -22,6 +22,11 @@ export async function authenticateUser({email, password}) {
     return toPublicUser(user);
 }
 
+export async function findPublicUser(id) {
+    const user = await User.findById(id).select('name email');
+    return user ? toPublicUser(user) : null;
+}
+
 function toPublicUser(user) {
     return {id: user._id, name: user.name, email: user.email}
 }

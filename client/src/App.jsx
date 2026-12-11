@@ -13,15 +13,48 @@ function currentRoute() {
   return window.location.hash
 }
 
-function Header({ signedIn }) {
+function AccountMenu({ user, onSignedOut }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function signOut() {
+    setBusy(true)
+    setError('')
+    try {
+      await api('/auth/logout', { method: 'POST' })
+      onSignedOut()
+    } catch (error) {
+      setError(error.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <details className="account-menu">
+      <summary>Account</summary>
+      <div className="panel account-panel">
+        <div><strong>{user.name}</strong><p>{user.email}</p></div>
+        <ErrorNotice message={error} />
+        <button type="button" className="button button-small" disabled={busy} onClick={signOut}>
+          {busy ? 'Signing out…' : 'Sign out'}
+        </button>
+      </div>
+    </details>
+  )
+}
+
+function Header({ user, onSignedOut }) {
   return (
     <header className="site-header">
       <div className="header-inner">
-        <a href="#/groups" className="brand">
+        <a href={user ? '#/groups' : '#/sign-in'} className="brand">
           <span className="brand-mark" aria-hidden="true">S</span>
           <span>SmartExpanse</span>
         </a>
-        {signedIn && <nav aria-label="Main"><a href="#/groups">Groups</a></nav>}
+        {user && <div className="header-actions">
+          <nav aria-label="Main"><a href="#/groups">Groups</a></nav>
+          <AccountMenu user={user} onSignedOut={onSignedOut} />
+        </div>}
       </div>
     </header>
   )
@@ -51,8 +84,8 @@ function AuthView({ onAuthenticated }) {
         setRegistering(false)
         setNotice('Account created. Sign in to open your groups.')
       } else {
-        await api('/auth/login', { method: 'POST', body: credentials })
-        onAuthenticated()
+        const user = await api('/auth/login', { method: 'POST', body: credentials })
+        onAuthenticated(user)
       }
     } catch (error) {
       setError(error.status === 401 ? 'The email or password is incorrect.' : error.message)
@@ -158,20 +191,14 @@ function GroupsView({ groups, onCreate, onUnauthorized }) {
   )
 }
 
-export default function App() {
-  const route = useSyncExternalStore(subscribeToRoute, currentRoute)
+function SignedInGroups({ route, onUnauthorized }) {
   const [groups, setGroups] = useState({ state: 'loading' })
   const [request, setRequest] = useState(0)
-  const onUnauthorized = useCallback(() => setGroups({ state: 'signed-out' }), [])
 
   function loadGroups() {
     setGroups({ state: 'loading' })
     setRequest(value => value + 1)
   }
-
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [route])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -187,27 +214,71 @@ export default function App() {
 
   const groupId = route.match(/^#\/groups\/([^/]+)$/)?.[1]
   const selected = groups.data?.find(group => group._id === groupId)
-  let view
   if (groups.state === 'loading') {
-    view = <main className="page"><p className="loading" role="status">Loading your groups…</p></main>
-  } else if (groups.state === 'signed-out') {
-    view = <AuthView onAuthenticated={loadGroups} />
-  } else if (groups.state === 'error') {
-    view = <main className="page"><ErrorNotice message={groups.message} onRetry={loadGroups} /></main>
-  } else if (selected) {
-    view = <GroupLedger key={selected._id} group={selected} onUnauthorized={onUnauthorized} onGroupRenamed={updated => {
+    return <main className="page"><p className="loading" role="status">Loading your groups…</p></main>
+  }
+  if (groups.state === 'error') {
+    return <main className="page"><ErrorNotice message={groups.message} onRetry={loadGroups} /></main>
+  }
+  if (selected) {
+    return <GroupLedger key={selected._id} group={selected} onUnauthorized={onUnauthorized} onGroupRenamed={updated => {
       setGroups(current => current.state === 'ready'
         ? { ...current, data: current.data.map(group => group._id === updated._id ? updated : group) }
         : current)
     }} />
-  } else if (groupId) {
-    view = <main className="page"><h1>Group unavailable</h1><p>This group could not be found.</p><a className="back-link" href="#/groups">← Your groups</a></main>
-  } else {
-    view = <GroupsView groups={groups.data} onUnauthorized={onUnauthorized} onCreate={group => {
-      setGroups(current => ({ state: 'ready', data: [group, ...current.data] }))
-      window.location.hash = `/groups/${group._id}`
-    }} />
+  }
+  if (groupId) {
+    return <main className="page"><h1>Group unavailable</h1><p>This group could not be found.</p><a className="back-link" href="#/groups">← Your groups</a></main>
+  }
+  return <GroupsView groups={groups.data} onUnauthorized={onUnauthorized} onCreate={group => {
+    setGroups(current => ({ state: 'ready', data: [group, ...current.data] }))
+    window.location.hash = `/groups/${group._id}`
+  }} />
+}
+
+export default function App() {
+  const route = useSyncExternalStore(subscribeToRoute, currentRoute)
+  const [auth, setAuth] = useState({ state: 'loading' })
+  const [request, setRequest] = useState(0)
+  const onUnauthorized = useCallback(() => {
+    setAuth(current => current === auth ? { state: 'signed-out' } : current)
+  }, [auth])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [route])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    api('/auth/me', { signal: controller.signal }).then(user => {
+      if (!controller.signal.aborted) setAuth({ state: 'signed-in', user })
+    }).catch(error => {
+      if (controller.signal.aborted) return
+      setAuth(error.status === 401 ? { state: 'signed-out' } : { state: 'error', message: error.message })
+    })
+    return () => controller.abort()
+  }, [request])
+
+  function onAuthenticated(user) {
+    window.location.replace('#/groups')
+    setAuth({ state: 'signed-in', user })
   }
 
-  return <><Header signedIn={groups.state === 'ready'} />{view}</>
+  function onSignedOut() {
+    window.location.replace('#/sign-in')
+    onUnauthorized()
+  }
+
+  function retrySession() {
+    setAuth({ state: 'loading' })
+    setRequest(value => value + 1)
+  }
+
+  return <>
+    <Header user={auth.user} onSignedOut={onSignedOut} />
+    {auth.state === 'loading' && <main className="page"><p className="loading" role="status">Checking your session…</p></main>}
+    {auth.state === 'error' && <main className="page"><ErrorNotice message={auth.message} onRetry={retrySession} /></main>}
+    {auth.state === 'signed-out' && <AuthView onAuthenticated={onAuthenticated} />}
+    {auth.state === 'signed-in' && <SignedInGroups key={auth.user.id} route={route} onUnauthorized={onUnauthorized} />}
+  </>
 }

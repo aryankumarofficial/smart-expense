@@ -44,6 +44,22 @@
 }
 
 .header-inner nav a:hover, .back-link:hover, .text-button:hover { text-decoration: underline; }
+.header-actions { display: flex; align-items: center; gap: clamp(8px, 3vw, 22px); }
+.account-menu { position: relative; }
+.account-menu summary { padding-block: 8px; color: var(--accent); font-size: .9rem; font-weight: 650; }
+.account-panel {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  width: min(244px, 100vw - 32px);
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 12px;
+  box-shadow: 0 8px 24px #2724311a;
+}
+.account-panel p { color: var(--muted); font-size: .88rem; }
 .page { padding-block: 42px 64px; }
 .auth-page { display: grid; grid-template-columns: 1fr minmax(320px, 388px); gap: 72px; align-items: center; padding: 104px 36px 72px; }
 .auth-intro { max-width: 510px; }

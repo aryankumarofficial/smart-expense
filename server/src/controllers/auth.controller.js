@@ -1,4 +1,5 @@
-import {authenticateUser, registerUser} from "../services/auth.service.js";
+import {authenticateUser, findPublicUser, registerUser} from "../services/auth.service.js";
+import {sessionCookieName, sessionCookieOptions} from "../session-cookie.js";
 
 export async function register(_req, res, next) {
     try {
@@ -35,4 +36,18 @@ export async function login(req, res, next) {
         console.log("err", err)
         return next(err);
     }
+}
+
+export async function currentUser(req, res) {
+    const user = await findPublicUser(req.user.id);
+    res.set('Cache-Control', 'no-store');
+    if (!user) return res.status(401).json({error: 'Sign in required'});
+    return res.json({data: user});
+}
+
+export function logout(req, res, next) {
+    req.session.destroy(err => {
+        if (err) return next(err);
+        return res.clearCookie(sessionCookieName, sessionCookieOptions).status(204).end();
+    });
 }
