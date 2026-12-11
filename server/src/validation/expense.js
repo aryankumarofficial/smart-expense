@@ -1,8 +1,5 @@
 import {z} from "zod";
-
-export const objectIdSchema = z.string().regex(/^[a-f0-9]{24}$/i);
-
-const participantIdSchema = objectIdSchema.transform(id => id.toLowerCase());
+import {participantIdSchema} from "./object-id.js";
 const exactShareSchema = z.strictObject({
     participantId: participantIdSchema,
     sharePaise: z.int().nonnegative(),

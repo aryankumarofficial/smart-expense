@@ -18,6 +18,13 @@ const expenseSchema = new Schema({
     revision: Number,
 });
 
+const settlementSchema = new Schema({
+    fromParticipantId: {type: Schema.Types.ObjectId, required: true},
+    toParticipantId: {type: Schema.Types.ObjectId, required: true},
+    amountPaise: {type: Number, required: true, min: 1, validate: Number.isSafeInteger},
+    createdAt: {type: Date, required: true},
+});
+
 const groupSchema = new Schema({
     name: {
         type: String,
@@ -32,6 +39,7 @@ const groupSchema = new Schema({
     },
     members: {type: [memberSchema], default: undefined},
     expenses: {type: [expenseSchema], default: undefined},
+    settlements: {type: [settlementSchema], default: undefined},
 }, {
     timestamps: true
 })
