@@ -6,13 +6,20 @@ import {
 } from "./db/mongo.js";
 import {errorMiddleware} from "./midlleware/error.middleware.js";
 import groupsRouter from "./routes/groups.js"
-
 import authRouter from "./routes/auth.js"
+import {User} from "./models/user.js";
+
+import session from "express-session"
+import MongoStore from "connect-mongo"
+import {requireAuth} from "./midlleware/require-auth.js";
+
+
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({limit: "100kb"}))
 
 let shuttingDown = false;
+
 
 app.get("/health", (_req, res) => {
     const ready = !shuttingDown && isMongoConnected();
@@ -21,10 +28,6 @@ app.get("/health", (_req, res) => {
     })
 })
 
-app.use("/api/auth",authRouter)
-app.use("/api/groups", groupsRouter)
-
-app.use(errorMiddleware);
 
 async function main() {
     const port = Number(process.env.PORT) ?? 3000;
@@ -33,7 +36,34 @@ async function main() {
     }
 
     await connectMongo(process.env.MONGODB_URI);
+    await User.init();
     const host = process.env.HOST ?? "127.0.0.1";
+
+
+    const secret = process.env.SESSION_SECRET;
+    if (!secret || secret.length < 32) throw new Error('Set SESSION_SECRET');
+
+
+    app.use(session({
+        name: 'smartexpanse.sid',
+        secret,
+        store: MongoStore.create({mongoUrl: process.env.MONGODB_URI}),
+        resave: false,
+        saveUninitialized: false,
+        cookie: {
+            httpOnly: true,
+            sameSite: 'lax',
+            secure: process.env.NODE_ENV === 'production',
+            maxAge: 8 * 60 * 60 * 1000,
+        },
+
+    }))
+
+    app.use("/api/auth", authRouter)
+    app.use("/api/groups", requireAuth, groupsRouter)
+
+    app.use(errorMiddleware);
+
     const server = app.listen(port, host);
     await once(server, "listening");
     console.log(`SmartExpanse API listening at http://${host}:${port}`);

@@ -13,6 +13,15 @@ export async function registerUser({name, email, password}) {
     return toPublicUser(user);
 }
 
+export async function authenticateUser({email, password}) {
+    const user = await User.findOne({email}).select('+passwordHash');
+
+    if (!user || !(await argon2.verify(user.passwordHash, password))) {
+        return null;
+    }
+    return toPublicUser(user);
+}
+
 function toPublicUser(user) {
-    return {id: user.id, name: user.name, email: user.email}
+    return {id: user._id, name: user.name, email: user.email}
 }
