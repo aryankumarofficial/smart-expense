@@ -10,7 +10,7 @@ export async function createGroup({name, ownerId}) {
 
 export async function listGroups(ownerId) {
     return Group.find({ ownerId })
-        .select("-members")
+        .select("-members -expenses")
         .sort({createdAt: -1, _id: -1})
         .lean()
         .exec()

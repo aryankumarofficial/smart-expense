@@ -4,6 +4,18 @@ const memberSchema = new Schema({
     displayName: {type: String, required: true, trim: true, maxlength: 100},
 });
 
+const expenseSplitSchema = new Schema({
+    participantId: {type: Schema.Types.ObjectId, required: true},
+    sharePaise: {type: Number, required: true, min: 0, validate: Number.isSafeInteger},
+}, {_id: false});
+
+const expenseSchema = new Schema({
+    description: {type: String, required: true, trim: true},
+    amountPaise: {type: Number, required: true, min: 1, validate: Number.isSafeInteger},
+    payerParticipantId: {type: Schema.Types.ObjectId, required: true},
+    splits: {type: [expenseSplitSchema], required: true},
+});
+
 const groupSchema = new Schema({
     name: {
         type: String,
@@ -17,6 +29,7 @@ const groupSchema = new Schema({
         required: true,
     },
     members: {type: [memberSchema], default: undefined},
+    expenses: {type: [expenseSchema], default: undefined},
 }, {
     timestamps: true
 })
