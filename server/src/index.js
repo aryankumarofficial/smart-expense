@@ -4,6 +4,8 @@ import express from "express";
 import {
     connectMongo, disconnectMongo, isMongoConnected
 } from "./db/mongo.js";
+import {errorMiddleware} from "./midllewares/error.middleware.js";
+import groupsRouter from "./routes/groups.js"
 
 const app = express();
 app.disable("x-powered-by");
@@ -17,6 +19,10 @@ app.get("/health", (_req, res) => {
         status: ready ? "OK" : "Unavailable",
     })
 })
+
+app.use("/api/groups", groupsRouter)
+
+app.use(errorMiddleware);
 
 async function main() {
     const port = Number(process.env.PORT) ?? 3000;

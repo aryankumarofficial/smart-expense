@@ -1,4 +1,4 @@
-import {model, models, Schema} from "mongoose";
+import mongoose, {model, Schema} from "mongoose";
 
 const groupSchema = new Schema({
     name: {
@@ -11,4 +11,4 @@ const groupSchema = new Schema({
     timestamps: true
 })
 
-export const Group = models.Group || model("Group", groupSchema)
+export const Group = mongoose.models.Group || model("Group", groupSchema)
