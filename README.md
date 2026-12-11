@@ -2,7 +2,32 @@
 
 SmartExpanse is a MERN app for tracking shared expenses, member balances, and repayments. Each signed-in owner manages their own groups and ledger participants.
 
-## Prerequisites
+## Run the full stack with Docker Compose
+
+With Docker running and Compose v2 or later installed, clone the branch containing the full stack. Run these commands in PowerShell.
+
+```powershell
+git clone --branch feat/full-compose https://github.com/aryankumarofficial/smart-expense.git
+cd smart-expense
+docker run --rm node:24-bookworm-slim node -e "console.log('SESSION_SECRET=' + require('node:crypto').randomBytes(32).toString('hex'))" | Set-Content -Encoding ascii .env.full
+docker compose --env-file .env.full -f compose.full.yaml up --build --wait
+```
+
+On a POSIX shell, use this command in place of the PowerShell secret setup.
+
+```sh
+docker run --rm node:24-bookworm-slim node -e "console.log('SESSION_SECRET=' + require('node:crypto').randomBytes(32).toString('hex'))" > .env.full
+```
+
+Generate `.env.full` once per checkout and reuse it on subsequent starts. Open [SmartExpanse](http://127.0.0.1:8080) once Compose reports all services healthy. The client serves the built React app and proxies `/api` on the same origin. Express and MongoDB run on an internal Compose network. The full stack sets `ALLOW_INSECURE_LOCAL_COOKIE=true` for loopback HTTP. Production HTTPS uses Secure session cookies by default.
+
+Stop the full stack and keep its MongoDB data in the named volume.
+
+```sh
+docker compose --env-file .env.full -f compose.full.yaml down
+```
+
+## Native development prerequisites
 
 - Node.js 24 and pnpm 11.24.0. The examples use Corepack. If pnpm 11.24.0 is already installed, replace `corepack pnpm@11.24.0` with `pnpm`.
 - MongoDB. Use Docker Compose v2 or later to start the bundled MongoDB service, or use an existing MongoDB instance.
@@ -78,11 +103,15 @@ Open [SmartExpanse locally](http://127.0.0.1:5173). Vite forwards `/api` request
 
 Both screenshots use synthetic data from the walkthrough.
 
-## Implemented bonuses
+## Core features
 
 - Exact-amount splits alongside equal splits. The shares in an exact split must add up to the expense amount.
 - Editing and deleting saved expenses from the ledger. Recorded repayments remain in the repayment history.
 - Suggested repayments based on current net balances. **Record** pre-fills the sender, recipient, and suggested amount.
+
+## Bonus
+
+- Full Docker Compose setup for the built client, API, and MongoDB.
 
 ## Checks
 

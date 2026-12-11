@@ -35,14 +35,12 @@ async function main() {
         throw new Error("Invalid Port")
     }
 
-    await connectMongo(process.env.MONGODB_URI);
-    await User.init();
-    const host = process.env.HOST ?? "127.0.0.1";
-
-
     const secret = process.env.SESSION_SECRET;
     if (!secret || secret.length < 32) throw new Error('Set SESSION_SECRET');
 
+    await connectMongo(process.env.MONGODB_URI);
+    await User.init();
+    const host = process.env.HOST ?? "127.0.0.1";
 
     app.use(session({
         name: 'smartexpanse.sid',
@@ -53,7 +51,8 @@ async function main() {
         cookie: {
             httpOnly: true,
             sameSite: 'lax',
-            secure: process.env.NODE_ENV === 'production',
+            secure: process.env.NODE_ENV === 'production' &&
+                process.env.ALLOW_INSECURE_LOCAL_COOKIE !== 'true',
             maxAge: 8 * 60 * 60 * 1000,
         },
 
@@ -94,7 +93,7 @@ async function main() {
 }
 
 main().catch(async (err) => {
-    console.error(`API startup Failed (${err.code ?? err.name}). Check PORT and MongoDB settings`);
+    console.error(`API startup Failed (${err.code ?? err.name}). Check PORT, SESSION_SECRET, and MongoDB settings`);
     process.exitCode = 1;
     await disconnectMongo().catch(() => {
     });
