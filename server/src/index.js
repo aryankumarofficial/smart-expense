@@ -4,9 +4,10 @@ import express from "express";
 import {
     connectMongo, disconnectMongo, isMongoConnected
 } from "./db/mongo.js";
-import {errorMiddleware} from "./midllewares/error.middleware.js";
+import {errorMiddleware} from "./midlleware/error.middleware.js";
 import groupsRouter from "./routes/groups.js"
 
+import authRouter from "./routes/auth.js"
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({limit: "100kb"}))
@@ -20,6 +21,7 @@ app.get("/health", (_req, res) => {
     })
 })
 
+app.use("/api/auth",authRouter)
 app.use("/api/groups", groupsRouter)
 
 app.use(errorMiddleware);
